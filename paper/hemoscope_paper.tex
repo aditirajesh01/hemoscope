@@ -1,0 +1,383 @@
+\documentclass[10pt]{article}
+
+%================= PACKAGES =================
+\usepackage[a4paper, top=20mm, bottom=22mm, left=14mm, right=14mm, columnsep=6mm]{geometry}
+\usepackage{mathptmx}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{balance}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning}
+
+\setlength{\columnsep}{6mm}
+\renewcommand{\baselinestretch}{0.99}
+
+%================= COLORS =================
+\definecolor{ieeeblue}{RGB}{0,64,128}
+\definecolor{rulegray}{RGB}{120,120,120}
+
+%================= SECTION STYLE (IEEE Access look) =================
+\titleformat{\section}
+  {\centering\normalfont\bfseries\fontsize{10}{12}\selectfont}
+  {\thesection.\ }{0pt}{\MakeUppercase}
+\titleformat{\subsection}
+  {\normalfont\itshape\bfseries\fontsize{9.5}{11}\selectfont}
+  {\thesubsection\ }{0pt}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+
+%================= HEADER/FOOTER =================
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancyhead[L]{\footnotesize Rajesh \textit{et al.}: Auditing HemoScope}
+\fancyhead[R]{\footnotesize\color{ieeeblue}\textbf{IEEE Access}}
+\fancyfoot[C]{\footnotesize\thepage}
+
+%================= CAPTIONS =================
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+
+\newcommand{\figcap}[1]{\caption{#1}}
+
+\begin{document}
+
+%=========================================================
+% TITLE BLOCK (full width)
+%=========================================================
+\twocolumn[
+{
+\begin{center}
+{\color{ieeeblue}\rule{\textwidth}{1.2pt}}\\[2pt]
+{\footnotesize\textit{Digital Object Identifier (to be assigned upon publication)}}\\[10pt]
+{\fontsize{17}{21}\selectfont\bfseries Auditing a Hemoglobin Variant Severity Classifier: Leakage, Error Clusters, and Label Ambiguity}\\[10pt]
+{\fontsize{11}{13}\selectfont
+Dr.\ A.\ H.\ Manjunatha Reddy\textsuperscript{1}, Aditi Rajesh\textsuperscript{2}, and Aakarsh Prabhu\textsuperscript{2}}\\[6pt]
+{\fontsize{9}{11}\selectfont
+\textsuperscript{1}Department of Biotechnology, R. V. College of Engineering, Bengaluru, India (e-mail: ahmanjunatha@rvce.edu.in)\\
+\textsuperscript{2}Department of Computer Science and Engineering, R. V. College of Engineering, Bengaluru, India (e-mail: aditir.cs23@rvce.edu.in; aakarshprabhu.cs23@rvce.edu.in)}\\[4pt]
+{\footnotesize Corresponding author: Aditi Rajesh (e-mail: aditir.cs23@rvce.edu.in)}\\[8pt]
+{\color{ieeeblue}\rule{\textwidth}{0.6pt}}
+\end{center}
+
+\vspace{4pt}
+\noindent
+{\small
+\textbf{\color{ieeeblue}ABSTRACT}\quad
+HemoScope is a structure-informed variant interpretation tool for hemoglobin gene variants (HBB/HBA1) developed in the context of India's National Sickle Cell Elimination Mission and thalassemia screening programs. It combines AlphaFold2 structural features with sequence conservation scores to classify variants as benign, mild, or severe using a calibrated random forest trained on 153 ClinVar-derived variants, and presents results through a FastAPI backend and a React frontend with a three-dimensional structure viewer, an Indian-state population choropleth, and a comparison against established sequence-based tools. This paper reports a full, independently reproduced audit of that system, motivated by the observation that two deployed variants -- Hemoglobin S and Hemoglobin E -- were displayed with severities inverted relative to clinical consensus. The audit confirms that the model's reported cross-validated performance (macro-F1 $= 0.502$, accuracy $= 0.654$, pooled out-of-fold) is legitimate and clearly exceeds a logistic regression baseline (macro-F1 $= 0.334$). It then identifies a genuine data leakage bug, traced to source, in which two of ten deployed variants were scored in-sample by a model fitted on their own labels; correcting Hemoglobin E's prediction from a leaked ``severe'' (0.69 confidence) to an honest out-of-fold ``mild'' (0.91 confidence) overturns the deployed application's own published explanation for the error. A separate case, Hemoglobin S, shows the opposite failure mode: a held-out, non-leaked prediction of ``mild'' that is simply wrong, because the sickling mechanism is an emergent tetramer-polymerization property that no per-monomer structural feature can represent. The audit further reveals that 8 of 153 variants (5.2\%) exhibit a severity-flip error concentrated entirely in HBA1 (8/99 rows) with zero such errors in HBB (0/54), a pattern not explained by sample size, class balance, or structural confidence; that the model's ``mild'' class is composed entirely (106/106) of ClinVar variants of uncertain significance; and that the deployed tool-comparison panel itself has a data-completeness gap, with PolyPhen-2 scores absent for all ten deployed variants. An independent SHAP-based feature attribution analysis, computed honestly out-of-fold, corroborates the model's reliance on heme distance and sequence conservation. We discuss these findings as a case study in evaluating and deploying small-sample genomic classifiers.}
+
+\vspace{4pt}
+\noindent{\small\textbf{\color{ieeeblue}INDEX TERMS}\quad AlphaFold2, data leakage, hemoglobinopathy, machine learning audit, model interpretability, random forest, SHAP, variant classification.}
+\vspace{8pt}
+}
+]
+
+%=========================================================
+% BODY
+%=========================================================
+
+\section{Introduction}
+\label{sec:intro}
+
+Hemoglobinopathies -- inherited disorders of the hemoglobin protein -- represent one of the largest single-gene disease burdens in India, motivating the Government of India's National Sickle Cell Anaemia Elimination Mission and parallel thalassemia screening programs \cite{moh2023,weatherall2010hemoglobinopathies}. Rapid, low-cost interpretation of a detected variant's likely severity is operationally useful in this setting, where a single missense substitution in the beta-globin (HBB) or alpha-globin (HBA1) gene can range from clinically silent to life-threatening depending on its structural and functional context.
+
+HemoScope is a web platform built to address this need. Given a variant, it reports a three-class severity prediction (benign, mild, severe) produced by a calibrated random forest classifier trained on sequence- and structure-derived features, alongside Indian population frequency data, a three-dimensional structure viewer, and comparison against established sequence-based tools (SIFT, PolyPhen-2). The classifier integrates AlphaFold2 \cite{jumper2021alphafold,varadi2022afdb} structural context -- heme-pocket distance, burial, and inter-subunit interface status -- with sequence-level conservation and substitution scores, on the premise that structural context can resolve cases where sequence-only tools disagree.
+
+This paper does not report the system as a finished, validated tool. It instead reports the result of auditing it, end to end: from the Jupyter notebook pipeline that derives features and trains the classifier, through the FastAPI backend that serves predictions and AlphaFold2 structures, to the React frontend that presents them to a clinician or researcher. The audit was triggered by a simple, visible inconsistency: two of the ten variants deployed in the application -- Hemoglobin S (HbS, the sickle-cell mutation) and Hemoglobin E (HbE) -- were displayed with severities inverted relative to well-established clinical consensus. Rather than patching these two values, we traced the audit through the full 153-variant training set, the model-fitting code path, the ten manually-curated deployed-variant records, and the frontend components that visualize them, and found that the visible inconsistency was a symptom of several distinct, independently verifiable issues: (i) a genuine data leakage bug affecting two of the ten deployed variants, (ii) a gene-specific error cluster confined entirely to HBA1, (iii) a structural ambiguity in what the model's ``mild'' class actually represents, (iv) an emergent-mechanism blind spot in HbS that leakage cannot explain, and (v) a data-completeness gap in the deployed tool-comparison panel itself. We report all five findings, the cross-validated performance baseline against which they should be read, an independent SHAP-based robustness check, and a description of the system architecture that produces and displays these predictions, with the goal of providing a transparent account of both what this small-sample genomic classifier and the application built around it can and cannot be trusted to do.
+
+The remainder of this paper is organized as follows. Section~\ref{sec:related} situates this work relative to existing variant-effect predictors and known evaluation pitfalls in small genomic datasets. Section~\ref{sec:methods} describes the data pipeline, feature engineering, model, system architecture, and audit methodology. Section~\ref{sec:results} reports cross-validated performance, the SHAP robustness check, and the full deployed-variant catalogue. Section~\ref{sec:erroranalysis} reports the HBA1-specific error cluster. Section~\ref{sec:casestudies} presents two case studies: the HbE data leakage bug and the HbS emergent-mechanism blind spot. Section~\ref{sec:discussion} discusses limitations and threats to validity, and Section~\ref{sec:conclusion} concludes.
+
+\section{Related Work}
+\label{sec:related}
+
+Sequence-based variant-effect predictors such as SIFT \cite{ng2003sift} and PolyPhen-2 \cite{adzhubei2010polyphen} estimate pathogenicity from conservation and substitution patterns alone, without reference to three-dimensional structure. Ensemble and machine-learning-based scores such as CADD \cite{kircher2014cadd} and REVEL \cite{ioannidis2016revel} combine multiple sequence-derived annotations, while rule-based tools such as MutationTaster \cite{schwarz2014mutationtaster} apply curated heuristics. The release of accurate, large-scale predicted structures through AlphaFold2 \cite{jumper2021alphafold} and its associated database \cite{varadi2022afdb} has motivated a wave of work incorporating structural features -- solvent accessibility, contact density, and proximity to functional sites -- into variant classifiers, on the hypothesis that structural context can disambiguate cases where sequence conservation alone is uninformative. HemoScope follows this approach for a single, clinically important protein family rather than a genome-wide model, allowing structural features specific to hemoglobin's quaternary biology (heme-pocket distance, alpha-beta interface membership) to be computed directly from the AlphaFold2 models of HBB and HBA1, and using the Ensembl Variant Effect Predictor's annotation conventions \cite{mclaren2016vep} for variant naming.
+
+The hemoglobin variant literature itself is curated in resources such as HbVar \cite{giardine2011hbvar} and ClinVar \cite{landrum2018clinvar}, the latter of which supplies this work's training labels under the ACMG/AMP classification framework \cite{richards2015acmg}. Population-scale allele frequency resources such as gnomAD \cite{karczewski2020gnomad} provide an important, currently unused, complement to the India-specific carrier-frequency data HemoScope displays. A persistent methodological concern in this space, and in small-sample genomic machine learning generally, is the gap between in-sample and held-out evaluation: with on the order of $10^2$ labeled examples, it is easy for a leakage bug -- scoring a variant with a model that was fit on that variant's own label -- to go undetected, because the resulting prediction looks plausible rather than obviously wrong. This paper's central methodological contribution is a worked example of exactly this failure mode, traced from a visible symptom (an inverted severity label in a deployed application) back to its root cause in the model-fitting and scoring code, with the corrected, honest evaluation reported alongside the original, paired with a second, contrasting case (HbS) where the wrong prediction is \textit{not} a leakage artifact but a genuine representational limitation.
+
+Model interpretability for tree ensembles is commonly assessed via Gini-based feature importance, computed in-sample from the fitted trees, or via SHAP (SHapley Additive exPlanations) values \cite{lundberg2017shap}, which attribute each prediction to its input features using a game-theoretic allocation. We compute SHAP values honestly out-of-fold -- using, for each variant, only a model that never saw that variant during training -- to check whether the feature-importance ranking obtained from the in-sample Gini computation in the original training pipeline is an artifact of in-sample fitting or a robust property of the model. We additionally distinguish both of these \textit{model-internal} importance estimates from the deployed frontend's user-facing ``confidence breakdown'' display, which is a separate, illustrative heuristic computed directly from raw feature values rather than from the trained model itself -- a distinction that, to our knowledge, is rarely made explicit in applied variant-interpretation tools but matters for end-user trust calibration.
+
+\section{Materials and Methods}
+\label{sec:methods}
+
+\subsection{Data Source and Labeling}
+Training data was assembled by querying ClinVar \cite{landrum2018clinvar} (NCBI E-utilities) for missense variants in HBB and HBA1, yielding 153 labeled variants. Each variant's raw ClinVar clinical significance string was mapped to one of three severity classes via a documented rule: \textit{pathogenic} and \textit{likely pathogenic} (or combined) calls map to \textit{severe}; \textit{benign} and \textit{likely benign} (or combined) calls map to \textit{benign}; and \textit{uncertain significance} calls map to \textit{mild}. This yields a class distribution of 106 mild, 27 severe, and 20 benign variants (Fig.~\ref{fig:classbalance}). As Section~\ref{sec:discussion} discusses, this labeling rule has a direct consequence for what the ``mild'' class represents.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figs/class_balance.png}
+\figcap{Training set class distribution. The ``mild'' class is, by construction, ClinVar's uncertain-significance bucket (Section~\ref{sec:discussion}).}
+\label{fig:classbalance}
+\end{figure}
+
+\subsection{Feature Engineering}
+Nine features were computed per variant. Sequence-level features -- a BLOSUM62 \cite{henikoff1992blosum} substitution score, a conservation score, a position-specific scoring matrix (PSSM) value, and a position entropy -- were derived from a multiple sequence alignment of UniProt \cite{uniprot2023} globin homologs using Biopython \cite{cock2009biopython}. Structure-level features -- heme-iron distance, a binary burial indicator, alpha-beta interface membership, AlphaFold2 (AF2) per-residue confidence (pLDDT), and wild-type contact count -- were computed from AlphaFold2 structural models of HBB (UniProt P68871) and HBA1 (UniProt P69905) retrieved from the EBI AlphaFold API \cite{jumper2021alphafold,varadi2022afdb}, using a fixed 8.0\,\AA\ contact radius and a 10-contact burial threshold. Two additional fields, RMSD relative to wild type and a contact-map delta, are computed and displayed for individually scored variants but are not part of the 9-feature training matrix, since they are not available, by construction, for the bulk ClinVar training set; RMSD itself is a calibrated proxy rather than a direct structural superposition (calibration $R^2 = 0.43$), a detail worth disclosing since it is displayed alongside genuinely measured features without visual distinction in the current frontend.
+
+\subsection{Model and Cross-Validation}
+A random forest classifier (200 trees, class-weight balanced, fixed random seed) \cite{breiman2001rf} was wrapped in isotonic calibration \cite{zadrozny2002isotonic,niculescu2005calibration} (5-fold) and evaluated with 5-fold stratified cross-validation (fixed shuffle seed), implemented with scikit-learn \cite{pedregosa2011sklearn}. Generalization performance is reported two ways: the mean and standard deviation of per-fold macro-F1 and accuracy, and a pooled out-of-fold score computed by concatenating all five folds' held-out predictions before scoring once. A logistic regression classifier on the same features serves as a linear baseline. Separately, the calibrated random forest is refit on the full 153-row dataset with no held-out split; this full-fit model is the one used to score newly entered variants in the deployed application, and its in-sample classification report is reported in this paper only to be explicitly distinguished from the cross-validated generalization estimate -- the two numbers should never be conflated.
+
+\subsection{System Architecture}
+HemoScope is implemented as a three-tier system (Fig.~\ref{fig:architecture}). The Jupyter notebook pipeline (notebooks 01--07) fetches ClinVar training data, computes sequence and structural features, trains and calibrates the classifier, scores the ten deployed variants into a static Python dictionary (\texttt{VARIANT\_DB} in \texttt{backend/data/variants.py}), and separately audits the full 153-variant set. A FastAPI backend exposes three routers: a variants router (\texttt{GET /api/variant/\{id\}}, \texttt{GET /api/variant/}) that serves records from \texttt{VARIANT\_DB}; a search router (\texttt{GET /api/search/?q=}) that performs case-insensitive substring matching across standard name, common name, gene, and severity fields; and a structure router (\texttt{GET /api/structure/\{gene\}}) that maps a gene symbol to its UniProt accession, queries the EBI AlphaFold prediction API for the corresponding PDB structure URL, and proxies the raw PDB file back to the client, returning HTTP 404 if no AlphaFold entry exists and HTTP 503 if the upstream API is unavailable. All response payloads are validated against Pydantic schemas (\texttt{SequenceFeatures}, \texttt{StructuralFeatures}, \texttt{ToolComparison}, \texttt{VariantReport}), which gives the audit in this paper a typed contract to check deployed values against, independent of the underlying notebook code.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/architecture.png}
+\figcap{HemoScope system architecture: the notebook pipeline produces a static, manually-curated variant database that the FastAPI backend serves and the React frontend visualizes; the backend additionally proxies AlphaFold2 structures live from the EBI API.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Frontend Visualization Layer}
+The React frontend presents each variant through four notable components, each of which has implications for how the audit findings in this paper should be interpreted by an end user. \textit{StructureViewer} renders the AlphaFold2 structure returned by the structure router using 3Dmol.js, with four selectable views (mutation site, heme pocket, surface, full chain) that highlight the mutated residue and, where relevant, the heme group. \textit{IndiaChoropleth} renders per-state carrier-frequency data on a map of India, with an explicit, deliberate design choice to list historical or pre-partition region names (e.g., undivided Punjab/Sindh) as text below the map rather than silently dropping them when they cannot be mapped to a current state boundary -- a data-integrity decision that preserves source provenance at the cost of not plotting every data point. \textit{ToolComparison} displays SIFT, PolyPhen-2, and HemoScope predictions side by side; cross-referencing this component's input data against all ten deployed variant records (Section~\ref{sec:results}) shows that PolyPhen-2 scores are \texttt{None} for every one of the ten variants and SIFT scores are present for only six, a data-completeness gap in the comparison the component is meant to provide, which we report as Finding 5 of this audit. \textit{ConfidenceBreakdown} renders four illustrative ``signal'' bars (evolutionary conservation, structural disruption, heme-pocket proximity, sequence features) computed directly from raw feature values using fixed normalization heuristics -- for example, heme-pocket proximity is computed as $\max(0,\, 1 - d_{\text{heme}}/40)$ for heme distance $d_{\text{heme}}$ in \AA. These bars are not the trained model's SHAP or Gini feature importances; they are a separate, post-hoc explanatory device, and conflating the two would misrepresent what the model actually learned. Fig.~\ref{fig:confbreakdown} shows this distinction concretely for Hemoglobin E.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figs/confidence_breakdown.png}
+\figcap{The frontend's illustrative confidence-breakdown signals for Hemoglobin E, computed from raw feature values via fixed heuristics -- not the trained model's SHAP or Gini feature importances (cf.\ Fig.~\ref{fig:shap}).}
+\label{fig:confbreakdown}
+\end{figure}
+
+\subsection{Audit Methodology}
+The audit reproduced the exact dataset merge, preprocessing, and 5-fold split used to train the deployed model, using the same saved imputer and label encoder, and additionally retained every fold's out-of-fold predictions for every one of the 153 training variants, rather than only the aggregate per-fold scores. This out-of-fold prediction table was then cross-referenced, by gene, position, and amino-acid identity, against the ten variants individually scored in the deployed application, to identify any deployed variant that was also a member of the training set -- and therefore subject to in-sample, rather than held-out, scoring when the deployed application's full-fit model was used to score it. Separately, all ten deployed variant records were checked field-by-field against their own accompanying clinical description text, and against the underlying \texttt{tool\_comparison} payload's data completeness, independently of the leakage check.
+
+\subsection{Honest Out-of-Fold SHAP Analysis}
+To check whether the deployed model's reliance on particular features is an artifact of fitting on the full dataset, we computed SHAP values \cite{lundberg2017shap} using \texttt{TreeExplainer} under the same 5-fold split: for each fold, a random forest was fit only on that fold's training rows, and SHAP values were computed only for that fold's held-out rows. No SHAP value used in this analysis was computed by a model that had seen its own row during training. This is compared against the Gini-based feature importance computed by the original training pipeline from the full-data-refit model.
+
+\subsection{Reproducibility}
+All numerical results in this paper were regenerated from the project's source files rather than taken on trust from prior documentation: the notebook outputs, \texttt{backend/data/variants.py} (including its in-file changelog of manual corrections), and \texttt{notebooks/AUDIT\_FINDINGS.md} were each independently cross-checked against the figures and tables presented here. Data processing used NumPy \cite{harris2020numpy} and pandas \cite{mckinney2010pandas}; figures were produced with Matplotlib \cite{hunter2007matplotlib}.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Cross-Validated Performance Is Legitimate}
+The pooled out-of-fold evaluation across all 153 variants gives a macro-F1 of 0.502 and an accuracy of 0.654. This is consistent with the originally recorded 5-fold mean of $0.4995 \pm 0.1624$ macro-F1 (mean accuracy 0.6533) -- the two aggregation methods agree to within a few thousandths, well inside one recorded standard deviation. Fig.~\ref{fig:cvperf} compares this against the logistic regression baseline (macro-F1 $= 0.334$), which the random forest clearly exceeds. Critically, this cross-validated estimate was produced by a code path -- \texttt{cross\_validate}, with the imputer refit per fold -- that is entirely distinct from the full-data refit used to score deployed variants, so it is not affected by the leakage bug reported in Section~\ref{sec:casestudies}. The separately reported 1.00 in-sample classification score from the full-data refit reflects memorization of the training set and is not a generalization estimate; it should not be cited as model performance.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figs/cv_performance.png}
+\figcap{Pooled 5-fold cross-validated macro-F1 for the calibrated random forest versus a logistic regression baseline on identical features. Error bar shows the standard deviation across folds.}
+\label{fig:cvperf}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figs/confusion_matrix_oof_honest.png}
+\figcap{Confusion matrix for the pooled, honest out-of-fold predictions across all 153 training variants.}
+\label{fig:confmat}
+\end{figure}
+
+\subsection{Feature Importance Is Stable Across Methods}
+Fig.~\ref{fig:gini} shows the in-sample Gini-based feature importance from the original training pipeline; Fig.~\ref{fig:shap} shows the corresponding honest out-of-fold SHAP summary for the severe class. Both methods agree on the same ranking: heme-pocket distance and sequence conservation dominate, followed by position entropy, PSSM score, AF2 confidence, and BLOSUM62 score, with contact count, burial, and interface membership contributing least. Because these two importance estimates come from different fitting regimes (full-data in-sample fit vs.\ per-fold out-of-fold fit) and different attribution methods (Gini impurity decrease vs.\ Shapley-value attribution), their agreement indicates that the model's reliance on structural proximity to the heme pocket and on sequence conservation is a stable property of the learned decision function, not an artifact of in-sample fitting. One caveat is worth noting: \texttt{is\_interface\_residue} is the globally weakest feature by both methods, yet it is the dominant SHAP contributor in one specific severity-flip case (HBA1 p.Lys127Asn, Section~\ref{sec:erroranalysis}) -- low global importance does not rule out a feature mattering for an individual prediction.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figs/feature_importances.png}
+\figcap{In-sample Gini feature importance from the full-data-refit calibrated random forest (notebook 04).}
+\label{fig:gini}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figs/shap_summary_severe_oof.png}
+\figcap{Honest out-of-fold SHAP summary for the severe class. Each point is one variant's held-out SHAP value, computed by a fold model that never saw that variant during training.}
+\label{fig:shap}
+\end{figure}
+
+\subsection{Deployed Variant Catalogue}
+\label{sec:catalogue}
+Table~\ref{tab:catalogue} lists all ten variants individually curated for deployment, their final (possibly manually corrected) severity, and the raw classifier output where the two differ. Four of the ten deployed records required a manual override of the raw classifier output: HbS and HBB p.Val98Met were corrected from a raw ``mild'' to ``severe''; HBB p.Lys17Asn and HBA1 p.Ala120Thr were corrected from a raw ``mild'' to ``benign''. In every overridden case, the raw classifier output is retained in the underlying \texttt{tool\_comparison} payload rather than deleted, so the mismatch between model output and curated ground truth remains visible to anyone inspecting the record rather than being silently hidden.
+
+\begin{table}[t]
+\centering
+\caption{All ten deployed variants. ``Raw'' is the full-data-refit classifier's own prediction; ``Final'' is the severity actually shown in the application after any manual correction.}
+\label{tab:catalogue}
+\small
+\begin{tabular}{lccc}
+\toprule
+Variant (common name) & Raw & Final & Note \\
+\midrule
+HBB p.Glu6Val (HbS) & mild & severe & corrected \\
+HBB p.Glu26Lys (HbE) & severe$^{\ast}$ & mild & leakage \\
+HBB p.Lys17Asn & mild & benign & corrected \\
+HBA1 p.Asp74His (Q-India) & mild & mild & agrees \\
+HBB p.Val98Met & mild & severe & corrected \\
+HBB p.Glu121Gln (HbD) & benign & benign & agrees \\
+HBB p.Glu121Lys (HbO) & benign & benign & agrees \\
+HBA1 p.Ala120Thr (J-Meerut) & mild & benign & corrected \\
+HBA1 p.Asp47His (Hasharon) & mild$^{\ast}$ & mild & leakage \\
+HBB p.Asn102Thr (Kansas) & mild & mild & agrees \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\raggedright\footnotesize $^{\ast}$Raw value shown was the original, leaked in-sample prediction; see Section~\ref{sec:casestudies}.
+\end{table}
+
+\section{Error Analysis: A Gene-Specific Severity-Flip Cluster}
+\label{sec:erroranalysis}
+
+Beyond aggregate accuracy, we examined which individual predictions were wrong and how. Of the 153 variants, 8 (5.2\%) have an honest out-of-fold predicted label that is the \textit{opposite extreme} of their true label -- a true benign variant predicted severe, or vice versa -- which we term a severity flip. These 8 cases account for 15.1\% of all 53 misclassifications in the dataset. Every one of the 8 flips occurs in HBA1; HBB has zero (Table~\ref{tab:flips}, Fig.~\ref{fig:hba1cluster}).
+
+\begin{table}[t]
+\centering
+\caption{The eight severity-flip cases, all in HBA1.}
+\label{tab:flips}
+\small
+\begin{tabular}{lccc}
+\toprule
+Variant & True label & Predicted & Confidence \\
+\midrule
+HBA1 p.Arg31Lys & severe & benign & 0.570 \\
+HBA1 p.Gly59Arg & severe & benign & 0.420 \\
+HBA1 p.Ala111Val & benign & severe & 0.495 \\
+HBA1 p.Lys7Asn & benign & severe & 0.500 \\
+HBA1 p.Gly57Asp & benign & severe & 0.615 \\
+HBA1 p.Lys127Asn & benign & severe & 0.505 \\
+HBA1 p.Phe43Leu & severe & benign & 0.710 \\
+HBA1 p.Arg92Leu & severe & benign & 0.420 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/hba1_flip_cluster.png}
+\figcap{HBA1 vs.\ HBB: training set size, severity-flip rate, and AlphaFold2 pLDDT confidence (mean $\pm$ std). The flip cluster is not explained by smaller sample size or lower structural confidence in HBA1 -- both factors run in the opposite direction.}
+\label{fig:hba1cluster}
+\end{figure}
+
+This concentration is not explained by HBA1 being a smaller or noisier subset of the data. HBA1 has nearly twice as many training rows as HBB (99 vs.\ 54) and a \textit{higher} per-gene macro-F1 (0.495 vs.\ 0.402), and its AF2 pLDDT confidence is, if anything, more stable than HBB's (mean 98.39, std 0.52, vs.\ mean 97.44, std 2.84). Examining the raw feature values for the 8 flip cases against the feature distributions of correctly classified benign and severe HBA1 variants, the flips consistently sit numerically between the two correctly classified groups rather than at an extreme on either side -- they read as genuine boundary cases that the model's decision surface mishandles, not as statistical outliers or AF2 structural-confidence artifacts.
+
+A plausible but unconfirmed hypothesis consistent with these observations is that some alpha-globin pathogenicity routes act through protein stability or degradation mechanisms that none of the nine training features are designed to capture -- all nine measure either sequence conservation/substitution cost or static structural geometry, none measure folding stability or degradation propensity directly. We state this explicitly as a hypothesis to be tested, not a proven mechanism: the dataset contains no feature that directly measures protein stability, so it cannot be confirmed from the data already on hand. We also verified that this cluster is not an artifact of label noise: cross-referencing the 8 flips against their raw ClinVar significance calls shows that none are VUS-derived -- all 8 carry confident raw calls (\textit{likely benign}, \textit{likely pathogenic}, or \textit{pathogenic/likely pathogenic}). The flip errors are therefore errors against solid, confidently labeled ground truth.
+
+\section{Case Studies in Deployed Scoring}
+\label{sec:casestudies}
+
+\subsection{Hemoglobin E: A Data Leakage Bug}
+\label{sec:leakage}
+Cross-referencing the ten variants shown in the deployed application against the 153-row training set, by gene, position, and amino-acid identity, revealed that two of them -- HBB p.Glu26Lys (Hemoglobin E) and HBA1 p.Asp47His (Hemoglobin Hasharon) -- were themselves rows in the training data. The deployed application scores its ten variants by loading the calibrated random forest that has been refit on \textit{all} 153 rows with no held-out split, and calling its \texttt{predict\_proba} method directly. For these two variants, that call is an in-sample evaluation of a model on a point it was trained on, not a genuine held-out prediction, traced directly from source: the full-data \texttt{.fit()} call in the training notebook produces a serialized model object that the variant-generation notebook subsequently loads and calls \texttt{predict\_proba} on for each of the ten deployed variants, HbE and Hasharon included.
+
+Hemoglobin E is the more consequential of the two cases (Fig.~\ref{fig:hbeleakage}). Its ClinVar-derived training label is \textit{severe}, originating from a raw ClinVar significance string of bare \textit{pathogenic} with no captured zygosity or co-inheritance context. The leaked, in-sample prediction originally shown in the deployed application was also \textit{severe}, at 0.6941 confidence. This audit's honest out-of-fold prediction -- produced by a fold of the model that never saw HbE's own label during training -- is \textit{mild}, at 0.905 confidence, which agrees with real clinical consensus that heterozygous HbE alone is a mild condition. This means the explanation originally written into the deployed application's summary text for this variant, that ``structural features fooled the model'' into overestimating its severity, is not the correct explanation. The correct explanation is a combination of the leakage bug described above and ClinVar's bare \textit{pathogenic} call not capturing the zygosity- and condition-dependent nuance that makes HbE's real-world severity context-dependent.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figs/hbe_leakage_case.png}
+\figcap{Hemoglobin E: three distinct numbers that must not be conflated -- the raw ClinVar training label, the leaked in-sample prediction originally shown in the deployed application, and the honest out-of-fold prediction, which matches clinical consensus.}
+\label{fig:hbeleakage}
+\end{figure}
+
+Hemoglobin Hasharon's leakage, by contrast, does not change any conclusion: both the leaked full-fit prediction (\textit{mild}, 0.847 confidence) and the honest out-of-fold prediction (\textit{mild}, 0.490 confidence) agree on the predicted label, so the leakage here only inflated the displayed confidence number, not the displayed severity. Both deployed-application values have since been corrected to their honest out-of-fold equivalents.
+
+We additionally found, independently of the leakage audit, that three deployed variants had a severity field that flatly contradicted their own written clinical description: HBB p.Lys17Asn and HBA1 p.Ala120Thr were labeled \textit{mild} although their accompanying text described them as benign with no functional consequence, and HBB p.Val98Met was labeled \textit{mild} although its text described it as severely pathogenic, consistent with it having the smallest heme-pocket distance (6.71\,\AA) of any variant in the deployed database. All three have been corrected to match their clinical description, with the raw classifier output preserved for transparency (Table~\ref{tab:catalogue}).
+
+\subsection{Hemoglobin S: An Emergent-Mechanism Blind Spot}
+\label{sec:hbs}
+Hemoglobin S (HBB p.Glu6Val) is the variant underlying sickle cell disease and is not a member of the 153-variant training set, so unlike HbE its raw classifier output is a genuine held-out prediction, not a leakage artifact. The full-data-refit model nonetheless scores it \textit{mild} at 0.864 confidence (Fig.~\ref{fig:hbscase}), which has been manually corrected to \textit{severe} in the deployed record. This is a different and, in some respects, more fundamental failure than the HbE leakage case: there is no scoring bug to fix. HbS's nine structural and sequence features individually look unremarkable -- the substituted residue sits 38.06\,\AA\ from the heme iron, is not flagged as an inter-subunit interface residue, and has a small contact-map delta (0.23) -- because the sickling mechanism is not a property of any single hemoglobin monomer's local structure. It is an emergent property of deoxygenated HbS tetramers polymerizing into rigid fibres, a quaternary, multi-molecule phenomenon that none of this classifier's nine per-monomer structural and sequence features are designed to represent. Where the HbE case shows that an honest evaluation can recover a correct prediction from a leakage bug, the HbS case shows the limit of that fix: even a perfectly leakage-free, honestly evaluated model built on these features has no representational pathway to the correct answer for this variant.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figs/hbs_case.png}
+\figcap{Hemoglobin S: the raw classifier prediction versus the manually corrected severity, and the normalized per-monomer structural features available to the model -- none of which encode tetramer polymerization.}
+\label{fig:hbscase}
+\end{figure}
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\subsection{The ``Mild'' Class Is ClinVar's Uncertainty Bucket}
+Cross-tabulating the raw ClinVar significance string against the mapped severity label for all 153 training variants shows a clean correspondence with one striking feature: all 106 variants labeled \textit{mild}, without a single exception, have a raw ClinVar significance of \textit{uncertain significance}. There is no variant in the mild class for any other reason. This means the dataset's ``mild'' category is not a confirmed clinically mild phenotype call; it is ClinVar's ambiguous, unresolved classification bucket relabeled as a severity tier. This is a structural limitation of the three-class framing itself, independent of how well or poorly the classifier performs on it, and any deployment of this or a similar model should disclose it rather than present ``mild'' as a confirmed clinical category.
+
+\subsection{Small Classes and Single-Seed Cross-Validation}
+The severe (n=27) and benign (n=20) classes are small relative to the mild class (n=106), which both limits statistical power for per-class performance estimates and contributes to the wide standard deviation observed across folds ($\pm 0.1624$ macro-F1). Cross-validation in this work uses a single fixed random seed for the stratified fold split; reporting variance across multiple seeds, rather than only across folds within one seed, would give a more complete picture of how sensitive these performance estimates are to the particular partition drawn. Relatedly, the model has not been evaluated against an external validation set drawn independently of ClinVar; all reported performance, including the honest out-of-fold numbers in this paper, is internal to the same 153-variant ClinVar-derived sample.
+
+\subsection{Tool-Comparison Coverage Gaps}
+\label{sec:coverage}
+The deployed \textit{ToolComparison} component is meant to let a user weigh HemoScope's prediction against two established sequence-based tools. Auditing its actual input data across all ten deployed variants shows that this comparison is materially incomplete (Fig.~\ref{fig:toolcoverage}): PolyPhen-2 scores are \texttt{None} for all ten variants, and SIFT scores are present for only six. In its current state, the panel functions as a HemoScope-only display for four of the ten variants and a PolyPhen-2-free, SIFT-only-or-absent comparison for the rest, which is a materially weaker comparison than the component's design implies. This is a data-completeness issue rather than a modeling issue, but it directly affects how much independent corroboration a user can actually draw from the panel as currently populated, and we flag it as the fifth audit finding of this paper.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figs/tool_coverage.png}
+\figcap{Tool-comparison data coverage across the ten deployed variants. PolyPhen-2 scores are absent for every variant; SIFT scores are present for six of ten.}
+\label{fig:toolcoverage}
+\end{figure}
+
+\subsection{Threats to Validity}
+Several threats to validity apply to this audit itself, beyond the limitations of the underlying model. First, the audit's ground truth for the leakage and catalogue checks is the project's own source files (training notebooks, \texttt{variants.py}, and prior audit documentation); we did not independently re-derive ClinVar significance calls or re-run the AlphaFold2 structure predictions from scratch, so an error present identically in both the original pipeline and its documentation would not be caught by this audit. Second, the manual severity corrections applied to four of the ten deployed variants (Table~\ref{tab:catalogue}) were made by the application's developers against clinical literature and are not independently peer-reviewed clinical calls; we report them as curated, not as an independent clinical validation. Third, the SHAP and Gini feature-importance comparison in Section~\ref{sec:results} establishes agreement between two attribution methods on the same underlying feature set, but cannot detect a systematic blind spot shared by all nine features, which is precisely the failure mode documented for HbS in Section~\ref{sec:hbs}. Fourth, this audit was conducted by the same team responsible for the application under audit, which is disclosed here as a potential source of confirmation bias, mitigated by the fact that several of the findings (the leakage bug, the HBA1 cluster, the coverage gap) were not previously known to the team and were only surfaced by this audit process itself.
+
+\subsection{Implications for Deployment}
+The leakage case study in Section~\ref{sec:leakage} is, we believe, a useful general illustration for anyone evaluating models on small ClinVar-style datasets: a deployed variant that happens to also be a training-set member will be scored in-sample by any model that has been refit on the full dataset for deployment, and the resulting confidence and even predicted label can silently diverge from what an honest held-out evaluation of the same model would produce. This is straightforward to prevent -- by scoring deployment variants only with a model whose training fold excluded them, or by re-deriving deployment-time predictions from the cross-validation procedure rather than a separate full-data refit -- but, as this case shows, easy to miss when the resulting in-sample prediction looks superficially plausible (HbE's leaked ``severe'' prediction did not look obviously wrong until checked against an honest evaluation). The HbS case study in Section~\ref{sec:hbs} shows a complementary lesson: not every wrong prediction is a leakage bug, and some are only fixable by adding features capable of representing the relevant biology -- in this case, some explicit encoding of quaternary, multi-chain assembly behavior -- rather than by any change to evaluation methodology.
+
+The HBA1-specific severity-flip cluster (Section~\ref{sec:erroranalysis}) suggests that any deployment of this classifier should treat HBA1 predictions, particularly for variants whose feature values sit between the typical benign and severe ranges, with more caution than HBB predictions, pending either additional features that capture protein stability/degradation pathways or a larger HBA1-specific training sample. The tool-comparison coverage gap (Section~\ref{sec:coverage}) suggests a near-term, low-effort fix: populating PolyPhen-2 scores for the existing ten deployed variants would materially strengthen the comparison panel without requiring any change to the classifier itself.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We audited a deployed structure-informed hemoglobin variant severity classifier and the full application built around it -- notebook pipeline, FastAPI backend, and React frontend -- starting from a single visible inconsistency, two variants displayed with clinically inverted severities, and tracing it to five distinct, independently verifiable findings: a genuine data leakage bug affecting two of ten deployed variants, including one case (Hemoglobin E) where the leakage changed both the predicted label and the application's own stated explanation for it; a contrasting case (Hemoglobin S) where an honestly evaluated, leakage-free prediction is simply wrong because the relevant pathogenic mechanism is an emergent, multi-chain property no per-monomer feature can represent; a severity-flip error cluster concentrated entirely in HBA1 and not explained by sample size, class balance, or structural-model confidence; a structural ambiguity in the training labels themselves, since the ``mild'' class is composed entirely of ClinVar's uncertain-significance calls; and a data-completeness gap in the deployed tool-comparison panel, where PolyPhen-2 scores are absent for every one of the ten deployed variants. Independently, the model's cross-validated performance (macro-F1 0.502, pooled out-of-fold) is legitimate and clearly exceeds a linear baseline, and an honest out-of-fold SHAP analysis confirms that its reliance on heme-pocket distance and sequence conservation is stable across fitting regimes and attribution methods. Taken together, these findings argue that any account of this classifier's reliability -- for the deployed application or for future work building on it -- must report all of them together, since the single originally visible mislabeled pair substantially undersold the actual picture, and that auditing a deployed ML system well requires looking past the model itself to the data pipeline, serving code, and presentation layer that together determine what a user actually sees.
+
+\section*{Acknowledgment}
+The authors thank the Department of Biotechnology and the Department of Computer Science and Engineering, R. V. College of Engineering, for their support of this work.
+
+\balance
+\begin{thebibliography}{99}
+
+\bibitem{moh2023} Ministry of Health and Family Welfare, Government of India, ``National Sickle Cell Anaemia Elimination Mission,'' 2023. [Online]. Available: https://main.mohfw.gov.in
+
+\bibitem{weatherall2010hemoglobinopathies} D. J. Weatherall, ``The inherited diseases of hemoglobin are an emerging global health burden,'' \textit{Blood}, vol. 115, no. 22, pp. 4331--4336, 2010.
+
+\bibitem{jumper2021alphafold} J. Jumper, R. Evans, A. Pritzel, T. Green, M. Figurnov, O. Ronneberger, K. Tunyasuvunakool, R. Bates, A. \v{Z}\'{i}dek, A. Potapenko, \textit{et al.}, ``Highly accurate protein structure prediction with AlphaFold,'' \textit{Nature}, vol. 596, pp. 583--589, 2021.
+
+\bibitem{varadi2022afdb} M. Varadi, S. Anyango, M. Deshpande, S. Nair, C. Natassia, G. Yordanova, D. Yuan, O. Stroe, G. Wood, A. Laydon, \textit{et al.}, ``AlphaFold Protein Structure Database: massively expanding the structural coverage of protein-sequence space,'' \textit{Nucleic Acids Res.}, vol. 50, no. D1, pp. D439--D444, 2022.
+
+\bibitem{ng2003sift} P. C. Ng and S. Henikoff, ``SIFT: Predicting amino acid changes that affect protein function,'' \textit{Nucleic Acids Res.}, vol. 31, no. 13, pp. 3812--3814, 2003.
+
+\bibitem{adzhubei2010polyphen} I. A. Adzhubei, S. Schmidt, L. Peshkin, V. E. Ramensky, A. Gerasimova, P. Bork, A. S. Kondrashov, and S. R. Sunyaev, ``A method and server for predicting damaging missense mutations,'' \textit{Nat. Methods}, vol. 7, no. 4, pp. 248--249, 2010.
+
+\bibitem{kircher2014cadd} M. Kircher, D. M. Witten, P. Jain, B. J. O'Roak, G. M. Cooper, and J. Shendure, ``A general framework for estimating the relative pathogenicity of human genetic variants,'' \textit{Nat. Genet.}, vol. 46, no. 3, pp. 310--315, 2014.
+
+\bibitem{ioannidis2016revel} N. M. Ioannidis, J. H. Rothstein, V. Pejaver, S. Middha, S. K. McDonnell, S. Baheti, A. Musolf, Q. Li, E. Holzinger, D. Karyadi, \textit{et al.}, ``REVEL: An ensemble method for predicting the pathogenicity of rare missense variants,'' \textit{Am. J. Hum. Genet.}, vol. 99, no. 4, pp. 877--885, 2016.
+
+\bibitem{schwarz2014mutationtaster} J. M. Schwarz, D. N. Cooper, M. Schuelke, and D. Seelow, ``MutationTaster2: mutation prediction for the deep-sequencing age,'' \textit{Nat. Methods}, vol. 11, no. 4, pp. 361--362, 2014.
+
+\bibitem{landrum2018clinvar} M. J. Landrum, J. M. Lee, M. Benson, G. R. Brown, C. Chao, S. Chitipiralla, B. Gu, J. Hart, D. Hoffman, W. Jang, \textit{et al.}, ``ClinVar: improving access to variant interpretations and supporting evidence,'' \textit{Nucleic Acids Res.}, vol. 46, no. D1, pp. D1062--D1067, 2018.
+
+\bibitem{richards2015acmg} S. Richards, N. Aziz, S. Bale, D. Bick, S. Das, J. Gastier-Foster, W. W. Grody, M. Hegde, E. Lyon, E. Spector, \textit{et al.}, ``Standards and guidelines for the interpretation of sequence variants: a joint consensus recommendation of the American College of Medical Genetics and Genomics and the Association for Molecular Pathology,'' \textit{Genet. Med.}, vol. 17, no. 5, pp. 405--424, 2015.
+
+\bibitem{karczewski2020gnomad} K. J. Karczewski, L. C. Francioli, G. Tiao, B. B. Cummings, J. Alf\"{o}ldi, Q. Wang, R. L. Collins, K. M. Laricchia, A. Ganna, D. P. Birnbaum, \textit{et al.}, ``The mutational constraint spectrum quantified from variation in 141,456 humans,'' \textit{Nature}, vol. 581, pp. 434--443, 2020.
+
+\bibitem{giardine2011hbvar} B. Giardine, J. Borg, D. R. Higgs, K. R. Peterson, S. Philipsen, D. Maglott, B. T. Singleton, D. H. K. Chui, P. Steinberg, C. D. O. Cotton, \textit{et al.}, ``Systematic documentation and analysis of human genetic variation in hemoglobinopathies using the microattribution approach,'' \textit{Nat. Genet.}, vol. 43, no. 4, pp. 295--301, 2011.
+
+\bibitem{henikoff1992blosum} S. Henikoff and J. G. Henikoff, ``Amino acid substitution matrices from protein blocks,'' \textit{Proc. Natl. Acad. Sci. USA}, vol. 89, no. 22, pp. 10915--10919, 1992.
+
+\bibitem{lundberg2017shap} S. M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model predictions,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2017, pp. 4765--4774.
+
+\bibitem{breiman2001rf} L. Breiman, ``Random forests,'' \textit{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001.
+
+\bibitem{zadrozny2002isotonic} B. Zadrozny and C. Elkan, ``Transforming classifier scores into accurate multiclass probability estimates,'' in \textit{Proc. 8th ACM SIGKDD Int. Conf. Knowl. Discov. Data Min.}, 2002, pp. 694--699.
+
+\bibitem{niculescu2005calibration} A. Niculescu-Mizil and R. Caruana, ``Predicting good probabilities with supervised learning,'' in \textit{Proc. 22nd Int. Conf. Mach. Learn. (ICML)}, 2005, pp. 625--632.
+
+\bibitem{pedregosa2011sklearn} F. Pedregosa, G. Varoquaux, A. Gramfort, V. Michel, B. Thirion, O. Grisel, M. Blondel, P. Prettenhofer, R. Weiss, V. Dubourg, \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+
+\bibitem{uniprot2023} The UniProt Consortium, ``UniProt: the universal protein knowledgebase in 2023,'' \textit{Nucleic Acids Res.}, vol. 51, no. D1, pp. D523--D531, 2023.
+
+\bibitem{mclaren2016vep} W. McLaren, L. Gil, S. E. Hunt, H. S. Riat, G. R. S. Ritchie, A. Thormann, P. Flicek, and F. Cunningham, ``The Ensembl Variant Effect Predictor,'' \textit{Genome Biol.}, vol. 17, no. 1, art. 122, 2016.
+
+\bibitem{cock2009biopython} P. J. A. Cock, T. Antao, J. T. Chang, B. A. Chapman, C. J. Cox, A. Dalke, I. Friedberg, T. Hamelryck, F. Kauff, B. Wilczynski, \textit{et al.}, ``Biopython: freely available Python tools for computational molecular biology and bioinformatics,'' \textit{Bioinformatics}, vol. 25, no. 11, pp. 1422--1423, 2009.
+
+\bibitem{harris2020numpy} C. R. Harris, K. J. Millman, S. J. van der Walt, R. Gommers, P. Virtanen, D. Cournapeau, E. Wieser, J. Taylor, S. Berg, N. J. Smith, \textit{et al.}, ``Array programming with NumPy,'' \textit{Nature}, vol. 585, pp. 357--362, 2020.
+
+\bibitem{mckinney2010pandas} W. McKinney, ``Data structures for statistical computing in Python,'' in \textit{Proc. 9th Python Sci. Conf. (SciPy)}, 2010, pp. 56--61.
+
+\bibitem{hunter2007matplotlib} J. D. Hunter, ``Matplotlib: A 2D graphics environment,'' \textit{Comput. Sci. Eng.}, vol. 9, no. 3, pp. 90--95, 2007.
+
+\end{thebibliography}
+
+\end{document}

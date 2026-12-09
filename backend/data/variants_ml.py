@@ -1,16 +1,14 @@
 """
-RAW ML output — produced by notebooks/05_generate_variants_py.ipynb
-DO NOT copy this file directly to variants.py. variants.py contains manual
-clinical corrections on top of this output (see its module docstring for details).
+ML-generated variant database — produced by notebooks/05_generate_variants_py.ipynb
 
 Feature pipeline:
   - Sequence: BLOSUM62 + conservation/PSSM/entropy from UniProt globin homologs (Biopython)
   - Structure: AlphaFold2 EBI API (pLDDT, heme distance, burial, contacts)
   - RMSD: calibrated proxy — see notebooks/03_structural_features.ipynb
-  - Classifier: CalibratedRandomForestClassifier, 5-fold CV macro-F1=0.500±0.162
+  - Classifier: CalibratedRandomForestClassifier, 5-fold CV macro-F1=0.498±0.085
   - Trained on 153 ClinVar HBB/HBA1 variants
 
-To update: re-run notebooks 01-05, copy output here, then apply clinical corrections to variants.py.
+To update: re-run notebooks 01-05 in order, then replace backend/data/variants.py with this file.
 """
 
 VARIANT_DB = {
@@ -23,27 +21,27 @@ VARIANT_DB = {
         "wildtype_aa": "Glu",
         "mutant_aa": "Val",
         "severity": "mild",
-        "confidence": 0.8642,
+        "confidence": 0.6998,
         "sequence_features": {
             "blosum62_score": -2,
-            "conservation_score": 0.3154,
+            "conservation_score": 0.287,
             "pssm_score": -2.561,
-            "position_entropy": 2.959
+            "position_entropy": 3.0815
         },
         "structural_features": {
             "rmsd_angstrom": 0.34,
-            "heme_distance_angstrom": 38.06,
+            "heme_distance_angstrom": 29.4,
             "residue_exposure": "surface",
             "is_interface_residue": False,
-            "contact_map_delta": 0.23,
-            "af2_confidence": 94.9
+            "contact_map_delta": 0.27,
+            "af2_confidence": 96.6
         },
         "tool_comparison": {
             "sift_score": 0,
             "sift_prediction": "Deleterious Low Confidence",
             "polyphen_score": None,
             "polyphen_prediction": None,
-            "hemoscope_confidence": 0.8642,
+            "hemoscope_confidence": 0.6998,
             "hemoscope_prediction": "mild"
         },
         "population_data": [
@@ -66,27 +64,27 @@ VARIANT_DB = {
         "wildtype_aa": "Glu",
         "mutant_aa": "Lys",
         "severity": "severe",
-        "confidence": 0.6941,
+        "confidence": 0.7537,
         "sequence_features": {
             "blosum62_score": 1,
-            "conservation_score": 0.346,
-            "pssm_score": -1.994,
-            "position_entropy": 2.8264
+            "conservation_score": 0.5277,
+            "pssm_score": 0.521,
+            "position_entropy": 2.0411
         },
         "structural_features": {
             "rmsd_angstrom": 0.89,
-            "heme_distance_angstrom": 27.77,
+            "heme_distance_angstrom": 14.99,
             "residue_exposure": "buried",
             "is_interface_residue": False,
-            "contact_map_delta": 3.71,
-            "af2_confidence": 98.6
+            "contact_map_delta": 2.97,
+            "af2_confidence": 98.8
         },
         "tool_comparison": {
             "sift_score": 0.01,
             "sift_prediction": "Deleterious Low Confidence",
             "polyphen_score": None,
             "polyphen_prediction": None,
-            "hemoscope_confidence": 0.6941,
+            "hemoscope_confidence": 0.7537,
             "hemoscope_prediction": "severe"
         },
         "population_data": [
@@ -108,27 +106,27 @@ VARIANT_DB = {
         "wildtype_aa": "Lys",
         "mutant_aa": "Asn",
         "severity": "mild",
-        "confidence": 0.8129,
+        "confidence": 0.6239,
         "sequence_features": {
             "blosum62_score": 0,
-            "conservation_score": 0.4256,
-            "pssm_score": -0.747,
-            "position_entropy": 2.4823
+            "conservation_score": 0.6013,
+            "pssm_score": -1.982,
+            "position_entropy": 1.7233
         },
         "structural_features": {
             "rmsd_angstrom": 0.34,
-            "heme_distance_angstrom": 36.96,
+            "heme_distance_angstrom": 23.26,
             "residue_exposure": "surface",
             "is_interface_residue": False,
             "contact_map_delta": 2.23,
-            "af2_confidence": 97.8
+            "af2_confidence": 98.2
         },
         "tool_comparison": {
             "sift_score": None,
             "sift_prediction": None,
             "polyphen_score": None,
             "polyphen_prediction": None,
-            "hemoscope_confidence": 0.8129,
+            "hemoscope_confidence": 0.6239,
             "hemoscope_prediction": "mild"
         },
         "population_data": [
@@ -148,27 +146,27 @@ VARIANT_DB = {
         "wildtype_aa": "Asp",
         "mutant_aa": "His",
         "severity": "mild",
-        "confidence": 0.9016,
+        "confidence": 0.7039,
         "sequence_features": {
             "blosum62_score": -1,
-            "conservation_score": 0.4292,
-            "pssm_score": -3.542,
-            "position_entropy": 2.4671
+            "conservation_score": 0.6442,
+            "pssm_score": -2.542,
+            "position_entropy": 1.5376
         },
         "structural_features": {
             "rmsd_angstrom": 0.34,
-            "heme_distance_angstrom": 108.3,
+            "heme_distance_angstrom": 20.96,
             "residue_exposure": "surface",
             "is_interface_residue": False,
-            "contact_map_delta": 2.06,
-            "af2_confidence": 98.2
+            "contact_map_delta": 1.03,
+            "af2_confidence": 97.9
         },
         "tool_comparison": {
             "sift_score": 1,
             "sift_prediction": "Tolerated",
             "polyphen_score": None,
             "polyphen_prediction": None,
-            "hemoscope_confidence": 0.9016,
+            "hemoscope_confidence": 0.7039,
             "hemoscope_prediction": "mild"
         },
         "population_data": [
@@ -188,27 +186,27 @@ VARIANT_DB = {
         "wildtype_aa": "Val",
         "mutant_aa": "Met",
         "severity": "mild",
-        "confidence": 0.5818,
+        "confidence": 0.5976,
         "sequence_features": {
             "blosum62_score": 1,
-            "conservation_score": 0.4773,
-            "pssm_score": -2.573,
-            "position_entropy": 2.2592
+            "conservation_score": 0.6853,
+            "pssm_score": -3.567,
+            "position_entropy": 1.3602
         },
         "structural_features": {
             "rmsd_angstrom": 0.0,
-            "heme_distance_angstrom": 6.71,
+            "heme_distance_angstrom": 7.97,
             "residue_exposure": "surface",
             "is_interface_residue": True,
-            "contact_map_delta": 1.27,
-            "af2_confidence": 95.6
+            "contact_map_delta": 1.45,
+            "af2_confidence": 97.3
         },
         "tool_comparison": {
             "sift_score": None,
             "sift_prediction": None,
             "polyphen_score": None,
             "polyphen_prediction": None,
-            "hemoscope_confidence": 0.5818,
+            "hemoscope_confidence": 0.5976,
             "hemoscope_prediction": "mild"
         },
         "population_data": [
@@ -227,29 +225,29 @@ VARIANT_DB = {
         "position": 121,
         "wildtype_aa": "Glu",
         "mutant_aa": "Gln",
-        "severity": "benign",
-        "confidence": 0.5265,
+        "severity": "mild",
+        "confidence": 0.7595,
         "sequence_features": {
             "blosum62_score": 2,
-            "conservation_score": 0.2606,
-            "pssm_score": -0.759,
-            "position_entropy": 3.1955
+            "conservation_score": 0.4291,
+            "pssm_score": -0.753,
+            "position_entropy": 2.4672
         },
         "structural_features": {
             "rmsd_angstrom": 0.34,
-            "heme_distance_angstrom": 42.1,
+            "heme_distance_angstrom": 28.45,
             "residue_exposure": "surface",
             "is_interface_residue": False,
             "contact_map_delta": 0.24,
-            "af2_confidence": 97.2
+            "af2_confidence": 97.1
         },
         "tool_comparison": {
             "sift_score": 0.03,
             "sift_prediction": "Deleterious Low Confidence",
             "polyphen_score": None,
             "polyphen_prediction": None,
-            "hemoscope_confidence": 0.5265,
-            "hemoscope_prediction": "benign"
+            "hemoscope_confidence": 0.7595,
+            "hemoscope_prediction": "mild"
         },
         "population_data": [
             {"state": "Punjab", "frequency": 0.03, "source": "Colah et al. 2010"},
@@ -268,29 +266,29 @@ VARIANT_DB = {
         "position": 121,
         "wildtype_aa": "Glu",
         "mutant_aa": "Lys",
-        "severity": "benign",
-        "confidence": 0.5129,
+        "severity": "mild",
+        "confidence": 0.7443,
         "sequence_features": {
             "blosum62_score": 1,
-            "conservation_score": 0.2606,
-            "pssm_score": 2.859,
-            "position_entropy": 3.1955
+            "conservation_score": 0.4291,
+            "pssm_score": -2.561,
+            "position_entropy": 2.4672
         },
         "structural_features": {
             "rmsd_angstrom": 0.68,
-            "heme_distance_angstrom": 42.1,
+            "heme_distance_angstrom": 28.45,
             "residue_exposure": "surface",
             "is_interface_residue": False,
             "contact_map_delta": 1.24,
-            "af2_confidence": 97.2
+            "af2_confidence": 97.1
         },
         "tool_comparison": {
             "sift_score": 0,
             "sift_prediction": "Deleterious Low Confidence",
             "polyphen_score": None,
             "polyphen_prediction": None,
-            "hemoscope_confidence": 0.5129,
-            "hemoscope_prediction": "benign"
+            "hemoscope_confidence": 0.7443,
+            "hemoscope_prediction": "mild"
         },
         "population_data": [
             {"state": "West Bengal", "frequency": 0.01, "source": "Das et al. 2020"},
@@ -309,27 +307,27 @@ VARIANT_DB = {
         "wildtype_aa": "Ala",
         "mutant_aa": "Thr",
         "severity": "mild",
-        "confidence": 0.6632,
+        "confidence": 0.6577,
         "sequence_features": {
             "blosum62_score": 0,
-            "conservation_score": 0.5879,
-            "pssm_score": -3.561,
-            "position_entropy": 1.7813
+            "conservation_score": 0.2773,
+            "pssm_score": -2.561,
+            "position_entropy": 3.1235
         },
         "structural_features": {
             "rmsd_angstrom": 0.0,
-            "heme_distance_angstrom": 93.88,
+            "heme_distance_angstrom": 26.94,
             "residue_exposure": "surface",
             "is_interface_residue": False,
-            "contact_map_delta": 1.49,
-            "af2_confidence": 98.8
+            "contact_map_delta": 1.73,
+            "af2_confidence": 98.6
         },
         "tool_comparison": {
             "sift_score": None,
             "sift_prediction": None,
             "polyphen_score": None,
             "polyphen_prediction": None,
-            "hemoscope_confidence": 0.6632,
+            "hemoscope_confidence": 0.6577,
             "hemoscope_prediction": "mild"
         },
         "population_data": [
@@ -349,27 +347,27 @@ VARIANT_DB = {
         "wildtype_aa": "Asp",
         "mutant_aa": "His",
         "severity": "mild",
-        "confidence": 0.8468,
+        "confidence": 0.7872,
         "sequence_features": {
             "blosum62_score": -1,
-            "conservation_score": 0.6303,
-            "pssm_score": -3.555,
-            "position_entropy": 1.5977
+            "conservation_score": 0.5062,
+            "pssm_score": -2.492,
+            "position_entropy": 2.1343
         },
         "structural_features": {
             "rmsd_angstrom": 0.34,
-            "heme_distance_angstrom": 127.21,
+            "heme_distance_angstrom": 16.57,
             "residue_exposure": "surface",
             "is_interface_residue": False,
             "contact_map_delta": 1.8,
-            "af2_confidence": 98.5
+            "af2_confidence": 98.8
         },
         "tool_comparison": {
             "sift_score": None,
             "sift_prediction": None,
             "polyphen_score": None,
             "polyphen_prediction": None,
-            "hemoscope_confidence": 0.8468,
+            "hemoscope_confidence": 0.7872,
             "hemoscope_prediction": "mild"
         },
         "population_data": [
@@ -389,27 +387,27 @@ VARIANT_DB = {
         "wildtype_aa": "Asn",
         "mutant_aa": "Thr",
         "severity": "mild",
-        "confidence": 0.735,
+        "confidence": 0.7726,
         "sequence_features": {
             "blosum62_score": 0,
-            "conservation_score": 0.3189,
-            "pssm_score": -0.555,
-            "position_entropy": 2.9436
+            "conservation_score": 0.6063,
+            "pssm_score": -1.548,
+            "position_entropy": 1.7014
         },
         "structural_features": {
             "rmsd_angstrom": 0.0,
-            "heme_distance_angstrom": 13.32,
+            "heme_distance_angstrom": 9.77,
             "residue_exposure": "surface",
             "is_interface_residue": True,
-            "contact_map_delta": 0.17,
-            "af2_confidence": 97.6
+            "contact_map_delta": 0.26,
+            "af2_confidence": 98.4
         },
         "tool_comparison": {
             "sift_score": 0,
             "sift_prediction": "Deleterious Low Confidence",
             "polyphen_score": None,
             "polyphen_prediction": None,
-            "hemoscope_confidence": 0.735,
+            "hemoscope_confidence": 0.7726,
             "hemoscope_prediction": "mild"
         },
         "population_data": [
@@ -428,8 +426,8 @@ SEARCH_INDEX = [
     {"variant_id": "HBB-Lys17Asn", "standard_name": "HBB:p.Lys17Asn", "common_name": None, "gene": "HBB", "severity": "mild"},
     {"variant_id": "HBA1-Asp74His", "standard_name": "HBA1:p.Asp74His", "common_name": "Hemoglobin Q-India", "gene": "HBA1", "severity": "mild"},
     {"variant_id": "HBB-Val98Met", "standard_name": "HBB:p.Val98Met", "common_name": None, "gene": "HBB", "severity": "mild"},
-    {"variant_id": "HBB-Glu121Gln", "standard_name": "HBB:p.Glu121Gln", "common_name": "Hemoglobin D-Punjab (HbD)", "gene": "HBB", "severity": "benign"},
-    {"variant_id": "HBB-Glu121Lys", "standard_name": "HBB:p.Glu121Lys", "common_name": "Hemoglobin O-Arab (HbO)", "gene": "HBB", "severity": "benign"},
+    {"variant_id": "HBB-Glu121Gln", "standard_name": "HBB:p.Glu121Gln", "common_name": "Hemoglobin D-Punjab (HbD)", "gene": "HBB", "severity": "mild"},
+    {"variant_id": "HBB-Glu121Lys", "standard_name": "HBB:p.Glu121Lys", "common_name": "Hemoglobin O-Arab (HbO)", "gene": "HBB", "severity": "mild"},
     {"variant_id": "HBA1-Ala120Thr", "standard_name": "HBA1:p.Ala120Thr", "common_name": "Hemoglobin J-Meerut", "gene": "HBA1", "severity": "mild"},
     {"variant_id": "HBA1-Asp47His", "standard_name": "HBA1:p.Asp47His", "common_name": "Hemoglobin Hasharon", "gene": "HBA1", "severity": "mild"},
     {"variant_id": "HBB-Asn102Thr", "standard_name": "HBB:p.Asn102Thr", "common_name": "Hemoglobin Kansas", "gene": "HBB", "severity": "mild"}

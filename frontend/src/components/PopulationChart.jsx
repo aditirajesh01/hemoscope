@@ -5,7 +5,7 @@ const CustomTooltip = ({ active, payload, label }) => {
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-xl p-3 shadow-lg text-xs">
       <p className="font-medium text-zinc-900 dark:text-zinc-100 mb-1">{label}</p>
-      <p className="text-teal-400">Carrier frequency: {(payload[0].value * 100).toFixed(1)}%</p>
+      <p className="text-teal-400">Carrier frequency: {payload[0].value.toFixed(1)}%</p>
       <p className="text-zinc-400 mt-0.5">{payload[0].payload.source}</p>
     </div>
   )

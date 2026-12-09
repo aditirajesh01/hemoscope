@@ -1,8 +1,8 @@
 {
-  "rf_macro_f1_mean": 0.4995257804106357,
-  "rf_macro_f1_std": 0.16239740803579508,
-  "rf_accuracy_mean": 0.6533333333333333,
-  "lr_macro_f1_mean": 0.33396115685331373,
+  "rf_macro_f1_mean": 0.4981901539613995,
+  "rf_macro_f1_std": 0.08521534675045624,
+  "rf_accuracy_mean": 0.6277419354838709,
+  "lr_macro_f1_mean": 0.4138177382389906,
   "n_training_variants": 153,
   "class_counts": {
     "mild": 106,
